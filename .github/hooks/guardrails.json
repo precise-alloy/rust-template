@@ -1,0 +1,24 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "type": "command",
+        "command": "bash ./scripts/hooks/pre-tool-use.sh",
+        "linux": "bash ./scripts/hooks/pre-tool-use.sh",
+        "osx": "bash ./scripts/hooks/pre-tool-use.sh",
+        "windows": "pwsh -NoProfile -File ./scripts/hooks/pre-tool-use.ps1",
+        "timeout": 10
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "bash ./scripts/hooks/stop-gate.sh",
+        "linux": "bash ./scripts/hooks/stop-gate.sh",
+        "osx": "bash ./scripts/hooks/stop-gate.sh",
+        "windows": "pwsh -NoProfile -File ./scripts/hooks/stop-gate.ps1",
+        "timeout": 60
+      }
+    ]
+  }
+}

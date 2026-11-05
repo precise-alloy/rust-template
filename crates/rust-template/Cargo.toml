@@ -1,0 +1,21 @@
+[package]
+name = "rust-template"
+description = "Reference library crate for rust-template following the Google Rust Style Guide"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme = "../../README.md"
+repository.workspace = true
+keywords = ["template", "style-guide", "hygiene"]
+categories = ["development-tools"]
+include = [
+    "/src/**/*.rs",
+    "!/src/tests.rs",
+    "!/src/**/*_tests.rs",
+    "/LICENSE-APACHE",
+    "/LICENSE-MIT",
+]
+
+[lints]
+workspace = true

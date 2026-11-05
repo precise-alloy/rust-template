@@ -1,0 +1,4 @@
+/target/
+/.rumdl_cache/
+__pycache__/
+*.pyc

@@ -1,0 +1,19 @@
+[package]
+name = "rust-template-cli"
+description = "Command-line interface for rust-template"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "rust-template"
+path = "src/main.rs"
+doc = false
+
+[dependencies]
+rust-template.workspace = true
+
+[lints]
+workspace = true

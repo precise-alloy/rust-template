@@ -1,0 +1,149 @@
+# rumdl configuration - https://rumdl.dev
+#
+# Goal: keep Markdown formatting deterministic and consistent across humans and
+# AI agents. Every setting below is pinned to a single explicit value instead of
+# "consistent" to avoid drift between contributors.
+#
+# Project rules:
+#   - Frontmatter is optional; when present, its `title` field is the document H1.
+#   - No line-length limit (lines may be as long as needed).
+#   - Ordered lists always use `1.` (no incremental numbering).
+#   - Tables use aligned columns with leading and trailing pipes.
+#   - Link text is unrestricted.
+
+[global]
+disable = [
+    "MD001",  # Keep the heading level.
+    "MD033",  # Ignore Inline HTML.
+    "MD034",  # URLs should be kept as-is.
+    "MD035",  # Horizontal rule style should be kept as-is.
+    "MD044",  # Do not enforce capitalization.
+    "MD046",  # Disable fenced code block formatting for now. Has false-positive format
+    "MD056",  # Ignore table column count
+    "MD059",  # Link text descriptiveness - any link text is allowed.
+    "MD060",  # Table columns alignment should be kept as-is.
+]
+
+extend-enable = [
+    "MD060",  # Table column formatting/alignment.
+]
+
+exclude = [
+    ".git",
+    ".istari",
+    "node_modules",
+    "**/bin/**",
+    "**/obj/**",
+    "docs/book",
+    "docs/adversarial-reviews/",
+    "docs/plan/",
+    "target"
+]
+
+respect-gitignore = true
+
+# ---------------------------------------------------------------------------
+# Headings
+# ---------------------------------------------------------------------------
+
+[MD003]
+style = "atx"
+
+[MD013]
+line-length = 2147483647
+reflow = true
+
+[MD022]
+lines-above = 1
+lines-below = 1
+
+[MD024]
+siblings-only = true
+allow-different-nesting = false
+
+[MD025]
+level = 1
+front-matter-title = "title"
+
+[MD026]
+punctuation = ".,;:!"
+
+[MD041]
+level = 1
+front-matter-title = "title"
+
+# ---------------------------------------------------------------------------
+# Lists
+# ---------------------------------------------------------------------------
+
+[MD004]
+style = "dash"
+
+[MD007]
+indent = 2
+
+[MD029]
+style = "one"
+
+[MD030]
+ul-single = 1
+ol-single = 1
+ul-multi = 1
+ol-multi = 1
+
+# ---------------------------------------------------------------------------
+# Whitespace
+# ---------------------------------------------------------------------------
+
+[MD009]
+br-spaces = 2
+strict = false
+
+[MD010]
+spaces-per-tab = 4
+code-blocks = false
+
+[MD012]
+maximum = 1
+
+# ---------------------------------------------------------------------------
+# Emphasis / inline style
+# ---------------------------------------------------------------------------
+
+[MD035]
+style = "---"
+
+[MD049]
+style = "asterisk"
+
+[MD050]
+style = "asterisk"
+
+[MD044]
+names = ["Markdown", "GitHub", "Azure DevOps", "Jira"]
+code-blocks = false
+
+# ---------------------------------------------------------------------------
+# Code blocks
+# ---------------------------------------------------------------------------
+
+[MD046]
+style = "fenced"
+
+[MD048]
+style = "backtick"
+
+# ---------------------------------------------------------------------------
+# Tables
+# ---------------------------------------------------------------------------
+
+[MD055]
+style = "leading-and-trailing"
+
+[MD058]
+minimum-before = 1
+minimum-after = 1
+
+[MD060]
+enabled = true
+style = "aligned"

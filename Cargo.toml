@@ -1,0 +1,52 @@
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+repository = "https://github.com/tuyen-foundation/rust-template"
+
+[workspace]
+members = ["crates/rust-template", "crates/rust-template-cli"]
+resolver = "3"
+
+[workspace.dependencies]
+rust-template = { path = "crates/rust-template", version = "0.1.0" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+dead_code = "deny"
+unused_imports = "deny"
+missing_docs = "warn"
+unreachable_pub = "warn"
+unused_qualifications = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+borrowed_box = "warn"
+dbg_macro = "warn"
+exhaustive_enums = "warn"
+len_without_is_empty = "warn"
+must_use_candidate = "warn"
+needless_for_each = "warn"
+new_without_default = "warn"
+panic_in_result_fn = "warn"
+ptr_arg = "warn"
+should_implement_trait = "warn"
+todo = "warn"
+too_many_arguments = "warn"
+too_many_lines = "warn"
+unimplemented = "warn"
+unwrap_used = "warn"
+wildcard_imports = "warn"
+wrong_self_convention = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
+
+[profile.production]
+inherits = "release"
+debug = 2
+strip = "none"

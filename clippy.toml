@@ -1,0 +1,13 @@
+# Clippy thresholds for the workspace.
+#
+# Enforces function length and argument-count budgets across all crates so
+# oversized functions or parameter lists fail `cargo clippy -- -D warnings`
+# immediately rather than accumulating as technical debt.
+
+# Every function must stay at or below 200 lines. Split multi-phase functions
+# into focused helpers rather than adding `#[allow(clippy::too_many_lines)]`.
+too-many-lines-threshold = 200
+
+# Signatures with more than 7 arguments must group related parameters into a
+# named struct rather than adding positional arguments.
+too-many-arguments-threshold = 7
