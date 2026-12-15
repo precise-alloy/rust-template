@@ -5,9 +5,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$python = if (Get-Command python3 -ErrorAction SilentlyContinue) { 'python3' } else { 'python' }
 $arguments = @((Join-Path $PSScriptRoot 'init-project.py'), $Name)
 if ($PSBoundParameters.ContainsKey('Org')) { $arguments += "--org=$Org" }
 if ($DryRun) { $arguments += '--dry-run' }
-& $python @arguments
+& (Join-Path $PSScriptRoot 'run-python.ps1') @arguments
 if ($LASTEXITCODE -ne 0) { throw 'Project initialization failed' }

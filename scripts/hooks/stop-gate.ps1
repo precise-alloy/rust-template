@@ -1,4 +1,9 @@
 $ErrorActionPreference = 'Stop'
-$python = if (Get-Command python3 -ErrorAction SilentlyContinue) { 'python3' } else { 'python' }
-& $python (Join-Path $PSScriptRoot '../check.py') --stop
-exit $LASTEXITCODE
+try {
+    & (Join-Path $PSScriptRoot '../run-python.ps1') (Join-Path $PSScriptRoot '../check.py') --stop
+    if ($LASTEXITCODE -ne 0) { exit 2 }
+}
+catch {
+    [Console]::Error.WriteLine("Stop gate blocked: $_")
+    exit 2
+}

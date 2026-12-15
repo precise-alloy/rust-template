@@ -51,12 +51,12 @@ is sized under 20 KB so `view` reads the full file in a single call without
 - `crates/rust-template/tests/{hygiene,workflow}.rs` — Pure-Rust structural,
   Google Rust Style Guide, AI-customization, Markdown link, and CI workflow
   verification gates. `tests/support/mod.rs` shares workspace file discovery.
-- `scripts/` — Cross-platform verification (`check.py` via Bash/PowerShell),
-  package consumer
-  verification (`verify-package.py` via Bash/PowerShell), stripped production packaging
+- `scripts/` — Cross-platform verification (`check.py`), package consumer
+  verification (`verify-package.py`), stripped production packaging
   (`package.{sh,ps1}`), one-time project initializer (`init-project.py` via
   Bash/PowerShell, exercised by `test-bootstrap.py`), and
   deterministic agent lifecycle hooks (`hooks/{pre-tool-use,stop-gate}.{sh,ps1}`).
+  PowerShell entrypoints share `run-python.ps1` for interpreter selection.
 
 ## 3. Core Invariants
 

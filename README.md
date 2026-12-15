@@ -97,7 +97,10 @@ Adopt one independently verifiable change at a time:
 1. Map existing entrypoints and domain boundaries in `AGENTS.md`. Extract
    reusable code into flat crates as you touch it. Scope the structural tests
    to migrated crates first; the starter assumes a root workspace, `crates/`
-   and a publishable library. Don't move an entire module tree to satisfy a test.
+   and a publishable library. Review the Markdown size and heading checks
+   for root files, `.ai/`, `.github/`, `crates/` and `docs/` before adopting
+   them for changelogs or generated docs. Don't move an entire module tree
+   to satisfy a test.
 1. Keep existing release automation until you have a real consumer example
    and a representative CLI smoke command. Private apps don't need a crates.io
    publish workflow. Review hooks and their runtime before enabling them.

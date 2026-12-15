@@ -36,9 +36,17 @@ jobs:
       - name: Install Rust
         run: rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal
       - name: Build all targets
+        if: runner.os != 'Windows' || matrix.toolchain != 'stable'
         run: cargo build --workspace --all-targets --all-features --locked
       - name: Test native workspace
+        if: runner.os != 'Windows' || matrix.toolchain != 'stable'
         run: cargo test --workspace --all-features --locked
+      - name: Run native Windows verification (includes build and tests)
+        if: runner.os == 'Windows' && matrix.toolchain == 'stable'
+        run: |
+          rustup component add rustfmt clippy
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to install Windows verification tools' }
+          ./scripts/check.ps1
       - name: Install production artifact tools
         if: matrix.toolchain == 'stable'
         run: rustup component add llvm-tools-preview

@@ -11,6 +11,8 @@ description: "Verify crates.io package archives, build stripped production binar
 - [scripts/package.sh](../../../scripts/package.sh) & [scripts/package.ps1](../../../scripts/package.ps1) — Builds `--profile production`, extracts detached debug symbols (`.debug`, `.dSYM`, or `.pdb`), strips the delivered binary, verifies loadable image parity, smoke-tests execution, and writes `manifest.json` + `THIRD_PARTY_NOTICES.txt`.
 - [deny.toml](../../../deny.toml) & [THIRD_PARTY_NOTICES.md](../../../THIRD_PARTY_NOTICES.md) — Permissive license policy and provenance records.
 - [.github/workflows/verify.yml](../../workflows/verify.yml) & [.github/workflows/publish.yml](../../workflows/publish.yml) — Immutable SHA-pinned CI and tag-verified release workflows.
+- Stable Windows runs the full [PowerShell gate](../../../scripts/check.ps1),
+  including native hook fixtures and package verification, without requiring WSL.
 
 ## Procedure
 

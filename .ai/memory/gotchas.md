@@ -27,6 +27,10 @@
 
 ## 2. Packaging and Cross-Platform Script Gotchas
 
+- **PowerShell launchers:** Use [run-python.ps1](../../scripts/run-python.ps1)
+  to select a working Python 3.9+ rather than trusting a Windows Store alias.
+  On Windows use the native PowerShell hook for fixtures; `bash.exe` can be
+  a WSL launcher without a configured distribution.
 - **Binary target `doc = false` when CLI binary matches library name:**
   When `crates/<name>-cli` defines `[[bin]] name = "<name>"`, set `doc = false`
   on the `[[bin]]` target so `cargo doc --workspace --no-deps --locked` does not

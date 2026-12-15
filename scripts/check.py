@@ -53,7 +53,7 @@ def main():
     run("cargo", "clippy", *workspace, "--all-targets", "--", "-D", "warnings")
     if full:
         run("cargo", "doc", *workspace, "--no-deps", env={**os.environ, "RUSTDOCFLAGS": "-D warnings"})
-        if shutil.which("bash"):
+        if os.name != "nt" and shutil.which("bash"):
             for folder in (Path("scripts"), Path("scripts/hooks"), SURVEY):
                 for script in sorted(folder.glob("*.sh")):
                     run("bash", "-n", script)

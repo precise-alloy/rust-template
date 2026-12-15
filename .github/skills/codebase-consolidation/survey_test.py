@@ -18,10 +18,14 @@ from survey_lib import (
 
 
 def check_pre_tool_use_hook():
-    if not shutil.which("bash"):
-        return
     repo_root = pathlib.Path(__file__).resolve().parents[3]
-    hook = repo_root / "scripts" / "hooks" / "pre-tool-use.sh"
+    hooks = repo_root / "scripts" / "hooks"
+    if sys.platform == "win32":
+        command = ["pwsh", "-NoProfile", "-File", str(hooks / "pre-tool-use.ps1")]
+    elif shutil.which("bash"):
+        command = ["bash", str(hooks / "pre-tool-use.sh")]
+    else:
+        return
     cases = [
         (
             {"tool_name": "edit", "tool_input": {"old_str": "git reset --hard"}},
@@ -50,7 +54,7 @@ def check_pre_tool_use_hook():
     ]
     for payload, expected in cases:
         res = subprocess.run(
-            ["bash", str(hook)],
+            command,
             input=json.dumps(payload),
             capture_output=True,
             text=True,

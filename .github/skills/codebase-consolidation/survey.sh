@@ -215,7 +215,7 @@ from survey_lib import ranked_churn
 log = subprocess.run(['git', 'log', '--since=6 months ago', '--format=',
                       '--name-only', '--', 'crates', 'scripts'],
                      stdout=subprocess.PIPE, text=True, check=True).stdout.splitlines()
-commits = collections.Counter(f for f in log if f.endswith(('.rs', '.sh', '.ps1')))
+commits = collections.Counter(f for f in log if f.endswith(('.rs', '.sh', '.ps1', '.py')))
 line_counts = {p: len(open(p, encoding='utf-8').read().splitlines())
                for p in commits if os.path.exists(p)}
 rows = ranked_churn(commits, line_counts, 12)
