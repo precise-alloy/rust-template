@@ -53,7 +53,8 @@ is sized under 20 KB so `view` reads the full file in a single call without
   verification gates.
 - `scripts/` — Cross-platform verification (`check.{sh,ps1}`), package consumer
   verification (`verify-package.py` via Bash/PowerShell), stripped production packaging
-  (`package.{sh,ps1}`), project initializer (`init-project.{sh,ps1}`), and
+  (`package.{sh,ps1}`), one-time project initializer (`init-project.py` via
+  Bash/PowerShell, exercised by `test-bootstrap.py`), and
   deterministic agent lifecycle hooks (`hooks/{pre-tool-use,stop-gate}.{sh,ps1}`).
 
 ## 3. Core Invariants

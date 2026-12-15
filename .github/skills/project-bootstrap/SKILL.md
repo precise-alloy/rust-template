@@ -14,7 +14,11 @@ description: "Initialize and rename a new Rust workspace derived from rust-templ
 ## Procedure
 
 1. **Validate inputs and preview the rename with `--dry-run`:**
-   - The new project name must be kebab-case (`^[a-z][a-z0-9-]*$`, e.g., `my-engine`).
+   - Use only on a fresh template copy. For existing applications, follow
+     [incremental adoption](../../../README.md#adopting-in-an-existing-project).
+   - Choose a lowercase kebab-case name (e.g., `my-engine`) of at most 60
+     characters. [init-project.py](../../../scripts/init-project.py) validates
+     both entrypoints, rejects occupied destinations and previews each edit.
    - Run the dry run first:
 
      ```bash
@@ -36,8 +40,11 @@ description: "Initialize and rename a new Rust workspace derived from rust-templ
    This renames:
    - `crates/rust-template` -> `crates/<project-name>` (library symbol `rust_template` -> `<project_name>`)
    - `crates/rust-template-cli` -> `crates/<project-name>-cli` (binary `rust-template` -> `<project-name>`)
-   - All references in `Cargo.toml`, `crates/**`, `AGENTS.md`, `.ai/memory/**`, `.github/**`, `scripts/**`, and `README.md`.
-   - Regenerates `Cargo.lock` offline.
+   - Template references in manifests, starter sources, agent guidance,
+     workflows, packaging scripts and root documentation.
+   - Generates `Cargo.lock` offline in a temporary workspace before applying
+     the rename. Run `python3 scripts/test-bootstrap.py` in the template to
+     exercise both shells, rejected inputs and the renamed verification gate.
 
 1. **Verify the bootstrapped workspace:**
 

@@ -74,22 +74,4 @@ jobs:
       - name: Smoke-test project bootstrap initializer
         env:
           RUSTUP_TOOLCHAIN: stable
-        run: |
-          $tempDir = Join-Path ([IO.Path]::GetTempPath()) "bootstrap-$([Guid]::NewGuid().ToString('N'))"
-          New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
-          try {
-            Get-ChildItem -LiteralPath . -Force | Where-Object { $_.Name -notin @('.git', 'target') } |
-              ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $tempDir -Recurse -Force }
-            Push-Location $tempDir
-            try {
-              ./scripts/init-project.ps1 -Name acme-engine -Org acme-corp
-              cargo test --workspace --locked
-              if ($LASTEXITCODE -ne 0) { throw 'bootstrapped workspace tests failed' }
-            }
-            finally {
-              Pop-Location
-            }
-          }
-          finally {
-            Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue
-          }
+        run: python scripts/test-bootstrap.py

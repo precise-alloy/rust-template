@@ -11,7 +11,8 @@ tools: [read, edit, search, execute]
 Follow the [project-bootstrap](../skills/project-bootstrap/SKILL.md) skill to
 rename and initialize this workspace for the requested project:
 
-1. Validate that the target project name is kebab-case (`^[a-z][a-z0-9-]*$`).
+1. Use a fresh template copy, never an existing project. Choose a portable,
+   lowercase kebab-case name that isn't a Rust keyword.
 1. Run `bash ./scripts/init-project.sh <project-name> --org <github-org> --dry-run`
    (or `scripts/init-project.ps1 -DryRun`) to preview all file and directory
    renames.

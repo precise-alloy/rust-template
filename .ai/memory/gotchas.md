@@ -39,6 +39,11 @@
   Every published library crate's `Cargo.toml` must include `!/src/tests.rs` and
   `!/src/**/*_tests.rs` in `package.include` so unit test fixtures never bloat
   the `.crate` archive downloaded by consumers.
+- **Bootstrap is for fresh template copies only:**
+  Both shells use [init-project.py](../../scripts/init-project.py). Its
+  `template_files()` defines the rename scope; extend it when adding a new
+  kind of file that embeds a starter name. Do not scan a whole checkout or
+  format unrelated Markdown during initialization.
 - **Keeping `Cargo.lock` synchronized before `--locked` gates:**
   Whenever workspace version numbers, crate names, or dependencies change (such
   as during `scripts/init-project.{sh,ps1}`), run `cargo generate-lockfile

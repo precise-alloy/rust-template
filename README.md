@@ -22,8 +22,8 @@ and automated structural hygiene gates out of the box.
   `.github/instructions/`, workflow skills in `.github/skills/`, specialist
   agents in `.github/agents/`, slash prompts in `.github/prompts/`, and
   deterministic lifecycle hooks in [.github/hooks/guardrails.json](.github/hooks/guardrails.json).
-- **Zero-dependency starter & fast offline gate:** Builds and tests in under two
-  seconds using only `std`, with cross-platform verification, package consumer
+- **Zero-dependency Rust starter:** Builds and tests using only `std`,
+  with cross-platform verification, package consumer
   validation, stripped production artifact packaging, and bootstrap scripts in
   `scripts/` (`.sh` and `.ps1`).
 
@@ -35,21 +35,25 @@ and `cargo-deny` for the same Markdown and dependency checks as CI.
 
 ### 1. Bootstrap a New Project
 
-Rename the workspace crates, binary, repository metadata, and documentation in
-one command:
+Start from a **fresh template copy**. The initializer renames both crates,
+the binary, repository metadata and documentation once. It is not a migration
+tool. Choose a lowercase kebab-case name and review the preview before applying.
 
 ```bash
 # Preview changes without modifying files
 bash ./scripts/init-project.sh my-project --org my-org --dry-run
 
-# Apply rename and run the verification gate
+# Apply the rename, then verify the result
 bash ./scripts/init-project.sh my-project --org my-org
+bash ./scripts/check.sh
 ```
 
 On Windows PowerShell:
 
 ```powershell
+pwsh -NoProfile -File ./scripts/init-project.ps1 -Name my-project -Org my-org -DryRun
 pwsh -NoProfile -File ./scripts/init-project.ps1 -Name my-project -Org my-org
+pwsh -NoProfile -File ./scripts/check.ps1
 ```
 
 ### 2. Library Usage
@@ -77,6 +81,26 @@ fn main() -> rust_template::Result<()> {
 ```bash
 cargo run -p rust-template-cli -- --mode detailed --limit 5 --prefix item alpha beta
 ```
+
+## Adopting in an Existing Project
+
+Do **not** run the initializer or copy the starter over an existing checkout.
+Adopt one independently verifiable change at a time:
+
+1. Record today's build, tests and release commands. Keep existing package and
+   binary names, MSRV, feature combinations and lockfile. For a desktop app,
+   run Cargo from its Rust directory and keep frontend checks separate.
+1. Merge lint settings and formatting rules incrementally. Put the commands
+   that work for the project in its own check script and point CI and agents
+   there. Test supported feature combinations rather than assuming all features
+   can be enabled together.
+1. Map existing entrypoints and domain boundaries in `AGENTS.md`. Extract
+   reusable code into flat crates as you touch it. Scope the structural tests
+   to migrated crates first; the starter assumes a root workspace, `crates/`
+   and a publishable library. Don't move an entire module tree to satisfy a test.
+1. Keep existing release automation until you have a real consumer example
+   and a representative CLI smoke command. Private apps don't need a crates.io
+   publish workflow. Review hooks and their runtime before enabling them.
 
 ## Verification and Consolidation Gate
 
