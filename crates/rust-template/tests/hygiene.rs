@@ -8,12 +8,16 @@
 //! Section 2 module-map parity. See `tests/workflow.rs` for Markdown, AI customization,
 //! config, and CI workflow gates.
 
+mod support;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, OnceLock};
 
-const MAX_SINGLE_READ_BYTES: usize = 20 * 1024;
+use support::MAX_SINGLE_READ_BYTES;
+
 const MAX_TEST_FILE_LINES: usize = 2_000;
 
 /// Reviewed suppression budget: `(lint, cap, justification)`.
@@ -24,55 +28,35 @@ const BUDGET: &[(&str, usize, &str)] = &[
     ("unsafe_code", 0, "forbidden"),
 ];
 
-fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
-        .expect("workspace root")
+struct Source {
+    path: PathBuf,
+    rel: String,
+    is_test: bool,
+    text: OnceLock<String>,
 }
 
-fn read_path(path: &Path) -> String {
-    fs::read_to_string(path).expect("read file")
-}
-
-fn read_rel(rel: &str) -> String {
-    read_path(&repo_root().join(rel))
-}
-
-fn rel_of(path: &Path) -> String {
-    path.strip_prefix(repo_root())
-        .expect("under root")
-        .to_string_lossy()
-        .replace('\\', "/")
-}
-
-fn collect_ext(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) {
-    for entry in fs::read_dir(dir).expect("read dir") {
-        let path = entry.expect("dir entry").path();
-        if path.is_dir() {
-            collect_ext(&path, ext, out);
-        } else if path.extension() == Some(OsStr::new(ext)) {
-            out.push(path);
-        }
+impl Source {
+    fn text(&self) -> &str {
+        self.text.get_or_init(|| support::read_path(&self.path))
     }
 }
 
-fn files_with_ext(rel_dir: &str, ext: &str) -> Vec<PathBuf> {
-    let mut files: Vec<PathBuf> = Vec::new();
-    collect_ext(&repo_root().join(rel_dir), ext, &mut files);
-    files.sort();
-    files
-}
-
-fn workspace_rs_files() -> Vec<PathBuf> {
-    files_with_ext("crates", "rs")
-}
-
-fn scanned_files() -> Vec<PathBuf> {
-    workspace_rs_files()
-        .into_iter()
-        .filter(|p| p.file_name() != Some(OsStr::new("hygiene.rs")))
-        .collect()
+fn sources() -> &'static [Source] {
+    static FILES: LazyLock<Vec<Source>> = LazyLock::new(|| {
+        support::files_with_ext("crates", "rs")
+            .into_iter()
+            .map(|path| {
+                let rel = support::rel_of(&path);
+                Source {
+                    path,
+                    is_test: is_extracted_test_file(&rel),
+                    rel,
+                    text: OnceLock::new(),
+                }
+            })
+            .collect()
+    });
+    &FILES
 }
 
 fn is_extracted_test_file(rel: &str) -> bool {
@@ -80,80 +64,89 @@ fn is_extracted_test_file(rel: &str) -> bool {
     let name = path.file_name().and_then(OsStr::to_str).unwrap_or("");
     path.components()
         .any(|c| c.as_os_str() == OsStr::new("tests"))
-        || matches!(name, "tests.rs" | "oracle_tests.rs")
+        || name == "tests.rs"
         || name.ends_with("_tests.rs")
 }
 
-fn allowed_families(line: &str) -> Vec<&str> {
-    let trimmed = line.trim_start();
-    let rest = trimmed
-        .strip_prefix("#[allow(")
-        .or_else(|| trimmed.strip_prefix("#![allow("))
-        .unwrap_or("");
-    let Some((inside, _)) = rest.split_once(")]") else {
-        return Vec::new();
-    };
-    inside
-        .split(',')
-        .map(str::trim)
-        .filter(|f| !f.is_empty())
-        .collect()
-}
-
-fn discovered_families() -> BTreeMap<String, Vec<String>> {
-    let mut found = BTreeMap::<String, Vec<String>>::new();
-    for path in scanned_files() {
-        let rel = rel_of(&path);
-        for (idx, line) in read_path(&path).lines().enumerate() {
-            for family in allowed_families(line) {
-                found
-                    .entry(family.to_owned())
-                    .or_default()
-                    .push(format!("{rel}:{}", idx + 1));
+fn allowed_families(text: &str) -> Vec<(usize, &str)> {
+    let mut sites = Vec::new();
+    let mut start = None;
+    for (idx, line) in text.lines().enumerate() {
+        let trimmed = line.trim_start();
+        let rest = if let Some(rest) = trimmed
+            .strip_prefix("#[allow(")
+            .or_else(|| trimmed.strip_prefix("#![allow("))
+        {
+            start = Some(idx + 1);
+            rest
+        } else if start.is_some() {
+            trimmed
+        } else {
+            continue;
+        };
+        let args = rest.split_once("//").map_or(rest, |(code, _)| code);
+        for arg in args.split(',').map(str::trim) {
+            if arg.starts_with("reason") && arg.contains('=') {
+                start = None;
+                break;
+            }
+            let family = arg
+                .split(')')
+                .next()
+                .expect("split yields at least one part")
+                .trim();
+            if !family.is_empty() {
+                sites.push((start.expect("within allow attribute"), family));
+            }
+            if arg.contains(')') {
+                start = None;
+                break;
             }
         }
     }
-    found
+    sites
 }
 
 #[test]
 fn every_suppression_family_is_budgeted() {
-    let budgeted: BTreeSet<&str> = BUDGET.iter().map(|(lint, _, _)| *lint).collect();
-    for (family, sites) in discovered_families() {
+    let mut found = BTreeMap::<&str, Vec<String>>::new();
+    for source in sources() {
+        for (line, family) in allowed_families(source.text()) {
+            found
+                .entry(family)
+                .or_default()
+                .push(format!("{}:{line}", source.rel));
+        }
+    }
+    for &(lint, cap, why) in BUDGET {
+        let sites = found.remove(lint).unwrap_or_default();
         assert!(
-            budgeted.contains(family.as_str()),
-            "unbudgeted #[allow({family})]: {}",
+            sites.len() <= cap,
+            "{lint} exceeds cap {cap} ({why}): {}",
             sites.join(", ")
         );
+        assert_eq!(
+            sites.len(),
+            cap,
+            "lower BUDGET cap for {lint} to {}",
+            sites.len()
+        );
     }
-}
-
-#[test]
-fn no_suppression_family_exceeds_its_budget() {
-    let mut families = discovered_families();
-    for (lint, cap, why) in BUDGET {
-        let sites = families.remove(*lint).unwrap_or_default();
-        assert!(sites.len() <= *cap, "{lint} > {cap} ({why})");
-    }
-}
-
-#[test]
-fn every_budget_cap_is_still_tight() {
-    let mut families = discovered_families();
-    for (lint, cap, _) in BUDGET {
-        let actual = families.remove(*lint).unwrap_or_default().len();
-        assert_eq!(actual, *cap, "lower BUDGET cap for {lint} to {actual}");
-    }
+    assert!(found.is_empty(), "unbudgeted #[allow] sites: {found:#?}");
 }
 
 #[test]
 fn crate_src_directories_are_strictly_flat() {
-    for entry in fs::read_dir(repo_root().join("crates")).expect("read crates") {
+    for entry in fs::read_dir(support::repo_root().join("crates")).expect("read crates") {
         let src = entry.expect("crate").path().join("src");
         if src.is_dir() {
             for child in fs::read_dir(&src).expect("read src") {
                 let path = child.expect("child").path();
-                assert!(!path.is_dir(), "subdir forbidden: {}", rel_of(&path));
+                assert!(
+                    !path.is_dir() && path.file_name() != Some(OsStr::new("mod.rs")),
+                    "flat src/ forbids subdirectories and mod.rs: {}",
+                    support::rel_of(&path)
+                );
             }
         }
     }
@@ -161,20 +154,21 @@ fn crate_src_directories_are_strictly_flat() {
 
 #[test]
 fn no_extracted_test_file_outgrows_its_budget() {
-    for path in workspace_rs_files() {
-        let rel = rel_of(&path);
-        if is_extracted_test_file(&rel) {
-            let lines = read_path(&path).lines().count();
-            assert!(lines <= MAX_TEST_FILE_LINES, "{rel}: {lines} lines");
-        }
+    for source in sources().iter().filter(|s| s.is_test) {
+        let lines = source.text().lines().count();
+        assert!(
+            lines <= MAX_TEST_FILE_LINES,
+            "{}: {lines} lines",
+            source.rel
+        );
     }
 }
 
 #[test]
 fn no_rust_file_exceeds_20kb_budget() {
-    for path in workspace_rs_files() {
-        let size = fs::metadata(&path).expect("metadata").len() as usize;
-        assert!(size < MAX_SINGLE_READ_BYTES, "{} ({size} B)", rel_of(&path));
+    for source in sources() {
+        let size = source.text().len();
+        assert!(size < MAX_SINGLE_READ_BYTES, "{} ({size} B)", source.rel);
     }
 }
 
@@ -191,13 +185,17 @@ fn non_leaf_modules_contain_only_declarations_and_reexports() {
     let prefixes = "fn |pub fn |pub const fn |pub(crate) fn |pub(super) fn |struct |pub struct |\
         pub(crate) struct |enum |pub enum |pub(crate) enum |trait |pub trait |impl |impl<|const |\
         pub const |static |pub static |type |pub type |macro_rules! ";
-    for path in workspace_rs_files() {
-        let rel = rel_of(&path);
-        let name = path.file_name().and_then(OsStr::to_str).unwrap_or("");
-        if is_extracted_test_file(&rel) || !matches!(name, "lib.rs" | "main.rs" | "mod.rs") {
+    for source in sources().iter().filter(|s| !s.is_test) {
+        let rel = &source.rel;
+        let name = source
+            .path
+            .file_name()
+            .and_then(OsStr::to_str)
+            .unwrap_or("");
+        if !matches!(name, "lib.rs" | "main.rs" | "mod.rs") {
             continue;
         }
-        for (idx, line) in read_path(&path).lines().enumerate() {
+        for (idx, line) in source.text().lines().enumerate() {
             let t = line.trim();
             if name == "main.rs"
                 && (t.starts_with("fn main()") || t == "cli::run_cli()" || t == "}")
@@ -219,12 +217,9 @@ fn non_leaf_modules_contain_only_declarations_and_reexports() {
 
 #[test]
 fn production_files_do_not_contain_inline_test_modules() {
-    for path in workspace_rs_files() {
-        let rel = rel_of(&path);
-        if is_extracted_test_file(&rel) {
-            continue;
-        }
-        for (idx, line) in read_path(&path).lines().enumerate() {
+    for source in sources().iter().filter(|s| !s.is_test) {
+        let rel = &source.rel;
+        for (idx, line) in source.text().lines().enumerate() {
             let t = line.trim();
             assert!(
                 !t.starts_with("mod tests {")
@@ -261,12 +256,11 @@ fn has_uppercase_hex_literal(line: &str) -> bool {
 
 #[test]
 fn imports_collect_catch_unwind_and_hex_literals_follow_google_style() {
-    for path in scanned_files() {
-        let rel = rel_of(&path);
-        let is_test = is_extracted_test_file(&rel);
+    for source in sources() {
+        let rel = &source.rel;
         let mut in_use = false;
         let mut in_untyped_let = false;
-        for (idx, line) in read_path(&path).lines().enumerate() {
+        for (idx, line) in source.text().lines().enumerate() {
             let t = line.trim();
             if t.starts_with("//") {
                 continue;
@@ -276,7 +270,11 @@ fn imports_collect_catch_unwind_and_hex_literals_follow_google_style() {
                 || t.starts_with("pub(crate) use ")
             {
                 if let Some((_, inside)) = t.split_once('{') {
-                    assert!(!inside.split('}').next().unwrap_or(inside).contains("::"));
+                    assert!(
+                        !inside.split('}').next().unwrap_or(inside).contains("::"),
+                        "nested import at {rel}:{}: `{t}`",
+                        idx + 1
+                    );
                     in_use = !inside.contains('}');
                 }
             } else if in_use {
@@ -296,10 +294,11 @@ fn imports_collect_catch_unwind_and_hex_literals_follow_google_style() {
                     in_untyped_let = false;
                 }
             }
-            if !is_test {
+            if !source.is_test {
                 assert!(
                     !t.contains("catch_unwind") && !has_uppercase_hex_literal(t),
-                    "{rel}"
+                    "{rel}:{}: `{t}`",
+                    idx + 1
                 );
             }
         }
@@ -320,12 +319,15 @@ fn expand_brace_pattern(pattern: &str) -> Vec<String> {
     vec![pattern.to_owned()]
 }
 
-#[test]
-fn agents_md_module_map_matches_workspace_sources() {
-    let root = repo_root();
+fn module_map(agents: &str) -> BTreeSet<String> {
     let mut mapped = BTreeSet::new();
     let mut prefix = String::new();
-    for line in read_rel("AGENTS.md").lines() {
+    let section = agents
+        .lines()
+        .skip_while(|line| !line.starts_with("## 2. "))
+        .skip(1)
+        .take_while(|line| !line.starts_with("## "));
+    for line in section {
         let t = line.trim();
         if t.starts_with("- `crates/") && t.ends_with("/src/`:") {
             prefix = t[3..t.len() - 2].to_owned();
@@ -361,27 +363,56 @@ fn agents_md_module_map_matches_workspace_sources() {
             }
         }
     }
-    for path in &mapped {
-        assert!(root.join(path).is_file(), "missing `{path}`");
-    }
-    let actual: BTreeSet<String> = workspace_rs_files()
-        .into_iter()
-        .map(|p| rel_of(&p))
-        .filter(|rel| !is_extracted_test_file(rel))
+    mapped
+}
+
+#[test]
+fn agents_md_module_map_matches_workspace_sources() {
+    let mapped = module_map(&support::read_rel("AGENTS.md"));
+    let actual: BTreeSet<String> = sources()
+        .iter()
+        .filter(|s| !s.is_test)
+        .map(|s| s.rel.clone())
         .collect();
-    assert_eq!(actual, mapped, "AGENTS.md Section 2 module map drift");
+    let missing: Vec<_> = actual.difference(&mapped).collect();
+    let stale: Vec<_> = mapped.difference(&actual).collect();
+    assert!(
+        missing.is_empty() && stale.is_empty(),
+        "AGENTS.md Section 2: add {missing:?}; remove {stale:?}"
+    );
+}
+
+#[test]
+fn only_section_two_counts_toward_the_module_map() {
+    let agents = "\
+        ## 1. Routing\nSee `crates/a/src/example.rs`\n\
+        ## 2. Workspace\n- `crates/a/src/`:\n  - `{lib,engine}.rs`, `tests.rs`\n\
+        ## 3. Rules\nSee `crates/a/src/stale.rs`";
+    assert_eq!(
+        module_map(agents),
+        BTreeSet::from([
+            "crates/a/src/lib.rs".to_owned(),
+            "crates/a/src/engine.rs".to_owned()
+        ])
+    );
 }
 
 #[test]
 fn the_scan_reads_the_attribute_spellings_it_claims_to() {
-    assert_eq!(allowed_families("#[allow(dead_code)]"), ["dead_code"]);
+    assert_eq!(allowed_families("#[allow(dead_code)]"), [(1, "dead_code")]);
     assert_eq!(
         allowed_families("#[allow(clippy::too_many_lines, dead_code)]"),
-        ["clippy::too_many_lines", "dead_code"]
+        [(1, "clippy::too_many_lines"), (1, "dead_code")]
     );
     assert_eq!(
         allowed_families("#![allow(unused_imports)]"),
-        ["unused_imports"]
+        [(1, "unused_imports")]
+    );
+    assert_eq!(
+        allowed_families(
+            "\n#[allow(\n dead_code, // note\n clippy::ptr_arg,\n reason = \"why, here\"\n)]\nfn f() {}"
+        ),
+        [(2, "dead_code"), (2, "clippy::ptr_arg")]
     );
     for non_attr in ["// #[allow(dead_code)]", "#[deny(dead_code)]", "fn f() {}"] {
         assert!(allowed_families(non_attr).is_empty());

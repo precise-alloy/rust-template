@@ -14,51 +14,13 @@
 //!    publishable crates, 40-char SHA action pinning, `persist-credentials: false`, and
 //!    `publish.yml` step ordering.
 
+mod support;
+
 use std::ffi::OsStr;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-const MAX_SINGLE_READ_BYTES: usize = 20 * 1024;
-
-fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
-        .expect("workspace root")
-}
-
-fn read_path(path: &Path) -> String {
-    fs::read_to_string(path).unwrap_or_else(|err| panic!("read {}: {err}", path.display()))
-}
-
-fn read_rel(rel: &str) -> String {
-    read_path(&repo_root().join(rel))
-}
-
-fn rel_of(path: &Path) -> String {
-    path.strip_prefix(repo_root())
-        .expect("path under workspace root")
-        .to_string_lossy()
-        .replace('\\', "/")
-}
-
-fn collect_ext(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) {
-    for entry in fs::read_dir(dir).unwrap_or_else(|err| panic!("read {}: {err}", dir.display())) {
-        let path = entry.expect("directory entry").path();
-        if path.is_dir() {
-            collect_ext(&path, ext, out);
-        } else if path.extension() == Some(OsStr::new(ext)) {
-            out.push(path);
-        }
-    }
-}
-
-fn files_with_ext(rel_dir: &str, ext: &str) -> Vec<PathBuf> {
-    let mut files: Vec<PathBuf> = Vec::new();
-    collect_ext(&repo_root().join(rel_dir), ext, &mut files);
-    files.sort();
-    files
-}
+use support::MAX_SINGLE_READ_BYTES;
 
 fn parse_frontmatter(text: &str) -> Option<(&str, &str)> {
     text.strip_prefix("---\n")?.split_once("\n---\n")
@@ -83,31 +45,26 @@ fn markdown_link_targets(line: &str) -> Vec<&str> {
 
 #[test]
 fn markdown_files_stay_under_20kb_and_have_valid_headings_and_links() {
-    let root = repo_root();
-    let mut md_files: Vec<PathBuf> = vec![
-        root.join("README.md"),
-        root.join("AGENTS.md"),
-        root.join("THIRD_PARTY_NOTICES.md"),
-    ];
-    md_files.extend(files_with_ext(".ai", "md"));
-    md_files.extend(files_with_ext(".github", "md"));
-
-    let all_rs = files_with_ext("crates", "rs");
-    let hygiene_src = all_rs
-        .iter()
-        .find(|p| p.file_name() == Some(OsStr::new("hygiene.rs")))
-        .map(|p| read_path(p))
-        .expect("tests/hygiene.rs");
-    let workflow_src = all_rs
-        .iter()
-        .find(|p| p.file_name() == Some(OsStr::new("workflow.rs")))
-        .map(|p| read_path(p))
-        .expect("tests/workflow.rs");
+    let root = support::repo_root();
+    let mut md_files = Vec::new();
+    for entry in fs::read_dir(root).expect("read workspace root") {
+        let path = entry.expect("root entry").path();
+        if path.extension() == Some(OsStr::new("md")) && path.is_file() {
+            md_files.push(path);
+        }
+    }
+    for dir in [".ai", ".github", "crates", "docs"] {
+        if root.join(dir).is_dir() {
+            md_files.extend(support::files_with_ext(dir, "md"));
+        }
+    }
+    let hygiene_src = include_str!("hygiene.rs");
+    let workflow_src = include_str!("workflow.rs");
 
     let mut broken_links: Vec<String> = Vec::new();
     for path in md_files {
-        let rel = rel_of(&path);
-        let text = read_path(&path);
+        let rel = support::rel_of(&path);
+        let text = support::read_path(&path);
         assert!(
             text.len() < MAX_SINGLE_READ_BYTES,
             "{rel} ({} bytes) exceeds the 20 KB single-read limit",
@@ -173,11 +130,11 @@ fn markdown_files_stay_under_20kb_and_have_valid_headings_and_links() {
 
 #[test]
 fn ai_customizations_and_hooks_are_valid() {
-    let root = repo_root();
-    let agents_md = read_rel("AGENTS.md");
-    let mem_index = read_rel(".ai/memory/README.md");
+    let root = support::repo_root();
+    let agents_md = support::read_rel("AGENTS.md");
+    let mem_index = support::read_rel(".ai/memory/README.md");
 
-    let mem_files = files_with_ext(".ai/memory", "md");
+    let mem_files = support::files_with_ext(".ai/memory", "md");
     assert!(
         mem_files.len() >= 4,
         "expected README.md plus topic files in .ai/memory/"
@@ -192,17 +149,22 @@ fn ai_customizations_and_hooks_are_valid() {
         }
     }
 
-    let skills = files_with_ext(".github/skills", "md");
+    let skills: Vec<_> = fs::read_dir(root.join(".github/skills"))
+        .expect("read skills")
+        .map(|entry| entry.expect("skill directory").path())
+        .filter(|path| path.is_dir())
+        .map(|dir| dir.join("SKILL.md"))
+        .collect();
     assert!(!skills.is_empty(), ".github/skills must not be empty");
     for file in skills {
-        let rel = rel_of(&file);
+        let rel = support::rel_of(&file);
         let folder = file
             .parent()
             .and_then(Path::file_name)
             .and_then(OsStr::to_str)
             .expect("skill directory name");
         assert!(agents_md.contains(&rel), "AGENTS.md must reference {rel}");
-        let content = read_path(&file);
+        let content = support::read_path(&file);
         let (yaml, _) = parse_frontmatter(&content).expect("SKILL.md must have YAML frontmatter");
         assert!(
             yaml.contains(&format!("name: {folder}")),
@@ -219,13 +181,13 @@ fn ai_customizations_and_hooks_are_valid() {
         (".github/agents", ".agent.md"),
         (".github/prompts", ".prompt.md"),
     ] {
-        let files = files_with_ext(dir_name, "md");
+        let files = support::files_with_ext(dir_name, "md");
         assert!(!files.is_empty(), "{dir_name} must not be empty");
         for file in files {
-            let rel = rel_of(&file);
+            let rel = support::rel_of(&file);
             assert!(rel.ends_with(suffix), "{rel} must end with `{suffix}`");
             assert!(agents_md.contains(&rel), "AGENTS.md must reference {rel}");
-            let content = read_path(&file);
+            let content = support::read_path(&file);
             let (yaml, _) =
                 parse_frontmatter(&content).unwrap_or_else(|| panic!("{rel} missing frontmatter"));
             assert!(
@@ -235,7 +197,7 @@ fn ai_customizations_and_hooks_are_valid() {
         }
     }
 
-    let hooks = read_rel(".github/hooks/guardrails.json");
+    let hooks = support::read_rel(".github/hooks/guardrails.json");
     assert!(
         hooks.contains("\"PreToolUse\"") && hooks.contains("\"Stop\""),
         "guardrails.json must configure PreToolUse and Stop hooks"
@@ -257,10 +219,9 @@ fn ai_customizations_and_hooks_are_valid() {
 
 #[test]
 fn workspace_configs_and_msrv_are_consistent() {
-    let cargo_toml = read_rel("Cargo.toml");
+    let cargo_toml = support::read_rel("Cargo.toml");
     for required in [
         "edition = \"2024\"",
-        "rust-version = \"1.90\"",
         "resolver = \"3\"",
         "unsafe_code = \"forbid\"",
         "dead_code = \"deny\"",
@@ -279,27 +240,34 @@ fn workspace_configs_and_msrv_are_consistent() {
         );
     }
 
-    let clippy = read_rel("clippy.toml");
+    let clippy = support::read_rel("clippy.toml");
     assert!(
         clippy.contains("too-many-lines-threshold = 200")
             && clippy.contains("too-many-arguments-threshold = 7"),
         "clippy.toml must enforce <= 200 lines and <= 7 arguments"
     );
 
-    let rustfmt = read_rel("rustfmt.toml");
+    let rustfmt = support::read_rel("rustfmt.toml");
     assert!(
         rustfmt.contains("edition = \"2024\"") && rustfmt.contains("max_width = 100"),
         "rustfmt.toml must enforce edition 2024 and max_width = 100"
     );
     assert!(
-        repo_root().join(".editorconfig").is_file(),
+        support::repo_root().join(".editorconfig").is_file(),
         ".editorconfig must exist at repository root"
     );
 
-    let verify = read_rel(".github/workflows/verify.yml");
+    let verify = support::read_rel(".github/workflows/verify.yml");
+    let msrv = env!("CARGO_PKG_RUST_VERSION");
+    assert!(!msrv.is_empty(), "inherit workspace.package.rust-version");
+    let toolchain = if msrv.matches('.').count() == 1 {
+        format!("{msrv}.0")
+    } else {
+        msrv.to_owned()
+    };
     assert!(
-        verify.contains("toolchain: ['1.90.0', stable]"),
-        "verify.yml toolchain matrix must test MSRV 1.90.0 and stable"
+        verify.contains(&format!("toolchain: ['{toolchain}', stable]")),
+        "verify.yml toolchain matrix must test MSRV {toolchain} and stable"
     );
     assert!(
         verify.contains("os: [windows-latest, ubuntu-latest, macos-latest]"),
@@ -309,8 +277,9 @@ fn workspace_configs_and_msrv_are_consistent() {
 
 #[test]
 fn ci_workflows_and_licenses_are_hardened() {
-    let root = repo_root();
-    let (root_mit, root_apache) = (read_rel("LICENSE-MIT"), read_rel("LICENSE-APACHE"));
+    let root = support::repo_root();
+    let root_mit = support::read_rel("LICENSE-MIT");
+    let root_apache = support::read_rel("LICENSE-APACHE");
 
     let mut published = 0;
     for entry in fs::read_dir(root.join("crates")).expect("read crates") {
@@ -319,23 +288,23 @@ fn ci_workflows_and_licenses_are_hardened() {
         if !manifest_path.is_file() {
             continue;
         }
-        let manifest = read_path(&manifest_path);
+        let manifest = support::read_path(&manifest_path);
         if manifest.contains("publish = false") {
             continue;
         }
         published += 1;
-        let rel_dir = rel_of(&dir);
+        let rel_dir = support::rel_of(&dir);
         assert!(
             manifest.contains("!/src/tests.rs") && manifest.contains("!/src/**/*_tests.rs"),
             "{rel_dir}/Cargo.toml must exclude externalized unit tests from package archive"
         );
         assert_eq!(
-            read_path(&dir.join("LICENSE-MIT")),
+            support::read_path(&dir.join("LICENSE-MIT")),
             root_mit,
             "{rel_dir}/LICENSE-MIT must match root LICENSE-MIT"
         );
         assert_eq!(
-            read_path(&dir.join("LICENSE-APACHE")),
+            support::read_path(&dir.join("LICENSE-APACHE")),
             root_apache,
             "{rel_dir}/LICENSE-APACHE must match root LICENSE-APACHE"
         );
@@ -349,7 +318,7 @@ fn ci_workflows_and_licenses_are_hardened() {
         ".github/workflows/verify.yml",
         ".github/workflows/publish.yml",
     ] {
-        let text = read_rel(wf);
+        let text = support::read_rel(wf);
         assert!(
             text.contains("permissions:\n  contents: read"),
             "{wf} must enforce read-only contents permission"
@@ -377,7 +346,7 @@ fn ci_workflows_and_licenses_are_hardened() {
         }
     }
 
-    let publish = read_rel(".github/workflows/publish.yml");
+    let publish = support::read_rel(".github/workflows/publish.yml");
     let steps = [
         "Check tag matches crate version",
         "Test crate",

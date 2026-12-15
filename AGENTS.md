@@ -50,7 +50,7 @@ is sized under 20 KB so `view` reads the full file in a single call without
   standalone CLI argument parser/runner.
 - `crates/rust-template/tests/{hygiene,workflow}.rs` — Pure-Rust structural,
   Google Rust Style Guide, AI-customization, Markdown link, and CI workflow
-  verification gates.
+  verification gates. `tests/support/mod.rs` shares workspace file discovery.
 - `scripts/` — Cross-platform verification (`check.{sh,ps1}`), package consumer
   verification (`verify-package.py` via Bash/PowerShell), stripped production packaging
   (`package.{sh,ps1}`), one-time project initializer (`init-project.py` via

@@ -62,6 +62,10 @@
   link, and CI workflow invariants directly in
   [crates/rust-template/tests/hygiene.rs](../../crates/rust-template/tests/hygiene.rs)
   and [crates/rust-template/tests/workflow.rs](../../crates/rust-template/tests/workflow.rs).
+  Both use [tests/support](../../crates/rust-template/tests/support/mod.rs) for
+  workspace-relative paths and sorted file discovery. Hygiene shares a lazy
+  inventory across tests; a map-only run doesn't read Rust file contents.
+  Workflow compares the CI matrix with Cargo's inherited package MSRV.
 - **Enforced budgets:**
   - Function length `<= 200` lines and signature `<= 7` parameters
     ([clippy.toml](../../clippy.toml)).
