@@ -113,9 +113,12 @@ impl Report {
 
 impl fmt::Display for Report {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.mode == OutputMode::Detailed {
-            for (index, item) in self.items().enumerate() {
-                writeln!(f, "{}. {item}", index + 1)?;
+        match self.mode {
+            OutputMode::Summary => {}
+            OutputMode::Detailed => {
+                for (index, item) in self.items().enumerate() {
+                    writeln!(f, "{}. {item}", index + 1)?;
+                }
             }
         }
         write!(f, "processed {} item(s)", self.len())
