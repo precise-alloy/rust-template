@@ -45,7 +45,7 @@ is sized under 20 KB so `view` reads the full file in a single call without
   - `lib.rs`, `error.rs`, `config.rs`, `engine.rs` — Non-leaf root module
     re-exports, `Copy` + `#[non_exhaustive]` `Error`/`Result`, validated `Limit`
     newtype + `OutputMode` + `Config` builder/accessors, and `Engine`/`Report`
-    processing pipeline.
+    processing pipeline with streaming `Display` output.
 - `crates/rust-template-cli/src/{main,cli}.rs` — Non-leaf binary entrypoint and
   standalone CLI argument parser/runner.
 - `crates/rust-template/tests/{hygiene,workflow}.rs` — Pure-Rust structural,

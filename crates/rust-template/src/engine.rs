@@ -1,5 +1,7 @@
 //! Core processing engine and report output.
 
+use std::fmt;
+
 use crate::{Config, Error, OutputMode, Result};
 
 /// Immutable processing engine that validates and normalizes input records.
@@ -102,30 +104,20 @@ impl Report {
         self.items.iter().map(String::as_str)
     }
 
-    /// Renders the report into a human-readable string according to [`Report::mode`].
+    /// Renders the report into a string. Use [`fmt::Display`] to write it directly.
     #[must_use]
     pub fn render(&self) -> String {
-        // Import `fmt::Write` locally within the function that uses it (#prefer-local-trait-imports).
-        use std::fmt::Write;
+        self.to_string()
+    }
+}
 
-        assert!(
-            self.items.iter().all(|item| !item.is_empty()),
-            "`Report` is constructed by `Engine::process`, which rejects empty items"
-        );
-
-        match self.mode {
-            OutputMode::Summary => format!("processed {} item(s)", self.items.len()),
-            OutputMode::Detailed => {
-                let mut out = String::new();
-                for (index, item) in self.items.iter().enumerate() {
-                    let number = index + 1;
-                    writeln!(out, "{number}. {item}")
-                        .expect("writing to an in-memory String cannot fail");
-                }
-                write!(out, "processed {} item(s)", self.items.len())
-                    .expect("writing to an in-memory String cannot fail");
-                out
+impl fmt::Display for Report {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.mode == OutputMode::Detailed {
+            for (index, item) in self.items().enumerate() {
+                writeln!(f, "{}. {item}", index + 1)?;
             }
         }
+        write!(f, "processed {} item(s)", self.len())
     }
 }

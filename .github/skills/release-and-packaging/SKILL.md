@@ -23,6 +23,7 @@ description: "Verify crates.io package archives, build stripped production binar
    Confirms that:
    - Only expected source and license files are included in the `.crate` archive.
    - Externalized unit test files (`tests.rs`, `*_tests.rs`) are excluded.
+   - The starter consumer exercises `Report` through `Display`, just like the CLI.
    - An isolated consumer crate builds and produces identical, nonempty output against both the extracted `.crate` archive and the workspace path. An optional output argument (`-Output` on PowerShell) selects the parent for a temporary build, not a directory to clear.
 
 1. **Build and smoke-test stripped production artifacts:**

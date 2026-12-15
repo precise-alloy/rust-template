@@ -17,8 +17,8 @@
 - **No `assert!` or `panic!` inside `Result`-returning functions (`clippy::panic_in_result_fn`):**
   Workspace lints enable `clippy::panic_in_result_fn = "warn"` (`-D warnings`).
   Functions returning `Result` must report all failure paths via `Err(...)`.
-  Place invariant `assert!(..., "context")` checks in non-`Result` functions
-  such as `Report::render`.
+  Keep invariants at construction boundaries: `Engine::process` validates
+  items once, so formatting a `Report` need not validate them again.
 - **`unreachable_pub` on leaf-module constants and types:**
   Workspace lints enable `unreachable_pub = "warn"`. Because leaf modules are
   declared as private `mod foo;` in `lib.rs`, any `pub` item in a leaf module

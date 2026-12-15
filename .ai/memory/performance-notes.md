@@ -25,10 +25,12 @@
 - **Return iterators from read accessors (`#return-iterators`):**
   `Report::items(&self) -> impl Iterator<Item = &str>` yields borrowed string
   slices without cloning the underlying buffer.
-- **Prefer `format!` / `write!` over `+` concatenation (`#prefer-format-or-write`):**
-  Use `format!("{prefix}:{trimmed}")` and `writeln!(out, ...)` into a single
-  `String` buffer instead of chained `+` allocations or `str::replace` on
-  literals.
+- **Write reports directly (`#prefer-format-or-write`):**
+  Use `writeln!(out, "{report}")` for `Display` output. `Report::render()`
+  uses the same implementation when an owned `String` is necessary. Summary
+  formatting reads only the count; detailed output streams validated items.
+  The CLI moves positional arguments into a single vector so later options
+  still apply to earlier items, then flushes buffered stdout explicitly.
 - **Generics vs `dyn Trait` (`#generics-vs-dyn-trait`):**
   Prefer static dispatch (`impl FnOnce`, `impl IntoIterator`, `impl Write`) in
   library and CLI helpers so the compiler can inline closures and iterator steps

@@ -24,7 +24,7 @@ fn main() -> rust_template::Result<()> {
         .prefix("verify");
     let engine = Engine::new(config);
     let report = engine.process(["alpha", "beta"])?;
-    println!("{}", report.render());
+    println!("{report}");
     Ok(())
 }
 """

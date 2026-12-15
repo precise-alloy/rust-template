@@ -71,7 +71,7 @@ fn main() -> rust_template::Result<()> {
     let engine = Engine::new(config);
     let report = engine.process(["alpha", "beta"])?;
     assert_eq!(report.len(), 2);
-    println!("{}", report.render());
+    println!("{report}");
     Ok(())
 }
 ```
