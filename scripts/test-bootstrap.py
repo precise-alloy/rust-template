@@ -31,8 +31,9 @@ def main():
         note = work / "notes.txt"
         note.write_text("rust-template", encoding="utf-8")
         before = snapshot()
-        bash = ["bash", "scripts/init-project.sh", "acme-engine", "--org", "acme-corp"]
-        ps = ["pwsh", "-NoProfile", "-File", "scripts/init-project.ps1", "-Name", "acme-engine",
+        name = "acme-engine-with-a-long-name-that-requires-rustfmt-to-wrap"
+        bash = ["bash", "scripts/init-project.sh", name, "--org", "acme-corp"]
+        ps = ["pwsh", "-NoProfile", "-File", "scripts/init-project.ps1", "-Name", name,
               "-Org", "acme-corp"]
         preview = run(*bash, "--dry-run")
         assert ".github/workflows/verify.yml" in preview
@@ -40,15 +41,16 @@ def main():
         run("bash", "scripts/init-project.sh", "async", success=False)
         run("pwsh", "-NoProfile", "-File", "scripts/init-project.ps1", "-Name", "MixedCase",
             success=False)
-        (work / "crates/acme-engine-cli").mkdir()
+        cli = work / "crates" / f"{name}-cli"
+        cli.mkdir()
         run(*bash, success=False)
         assert snapshot() == before, "preview or rejected input changed the checkout"
-        (work / "crates/acme-engine-cli").rmdir()
+        cli.rmdir()
 
         run(*ps)
         assert note.read_bytes() == before[note]
-        assert "github.com/acme-corp/acme-engine" in (work / "Cargo.toml").read_text()
-        assert (work / "crates/acme-engine-cli/src/main.rs").is_file()
+        assert f"github.com/acme-corp/{name}" in (work / "Cargo.toml").read_text()
+        assert (cli / "src/main.rs").is_file()
         run(*bash, success=False)
         subprocess.run(["bash", "scripts/check.sh"], cwd=work, check=True)
 

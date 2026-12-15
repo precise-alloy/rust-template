@@ -28,7 +28,7 @@ def template_files():
         crate = Path("crates") / (SOURCE + suffix)
         yield crate / "Cargo.toml"
         for folder in ("src", "tests"):
-            for path in (ROOT / crate / folder).glob("*.rs"):
+            for path in (ROOT / crate / folder).rglob("*.rs"):
                 yield path.relative_to(ROOT)
     for pattern in (
         ".ai/memory/*.md", ".github/agents/*.md", ".github/instructions/*.md",
@@ -74,24 +74,28 @@ def plan(name, org):
     }
     tokens = re.compile("|".join(map(re.escape, replacements)))
     changes = {}
-    for path in sorted(template_files()):
+    files = sorted(template_files())
+    for path in files:
         check_path(path)
         text = (ROOT / path).read_text(encoding="utf-8")
         updated = tokens.sub(lambda m: replacements[m[0]], text)
         if updated != text:
             changes[path] = updated.encode("utf-8")
-    return moves, changes
+    return files, moves, changes
 
 
-def apply(moves, changes):
+def apply(files, moves, changes):
     # Validate the renamed manifests and generate the lockfile before touching the checkout.
     with tempfile.TemporaryDirectory() as temp:
         staging = Path(temp)
-        for path, content in changes.items():
+        for path in files:
             if path.suffix in (".rs", ".toml", ".md"):
                 target = staging / path
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(content)
+                if path in changes:
+                    target.write_bytes(changes[path])
+                else:
+                    shutil.copyfile(ROOT / path, target)
         shutil.copyfile(ROOT / ".rumdl.toml", staging / ".rumdl.toml")
         if shutil.which("rumdl"):
             docs = [path for path in changes if path.suffix == ".md"]
@@ -100,9 +104,15 @@ def apply(moves, changes):
                 for path in docs:
                     changes[path] = (staging / path).read_bytes()
         if moves:
+            shutil.copyfile(ROOT / "rustfmt.toml", staging / "rustfmt.toml")
             for src, dst in moves.items():
                 (staging / src).rename(staging / dst)
             subprocess.run(["cargo", "generate-lockfile", "--offline"], cwd=staging, check=True)
+            subprocess.run(["cargo", "fmt", "--all"], cwd=staging, check=True)
+            for path in changes:
+                if path.suffix == ".rs":
+                    src = Path(*path.parts[:2])
+                    changes[path] = (staging / moves[src] / path.relative_to(src)).read_bytes()
             changes[Path("Cargo.lock")] = (staging / "Cargo.lock").read_bytes()
 
     for path, content in changes.items():
@@ -127,7 +137,7 @@ def main():
         parser.error("choose a portable, non-reserved crate name of at most 60 characters")
     if args.org is not None and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.org):
         parser.error("invalid organization name")
-    moves, changes = plan(args.name, args.org)
+    files, moves, changes = plan(args.name, args.org)
     for path in changes:
         print(f"  update {path.as_posix()}")
     for src, dst in moves.items():
@@ -135,7 +145,7 @@ def main():
     if moves:
         print("  regenerate Cargo.lock offline")
     if not args.dry_run:
-        apply(moves, changes)
+        apply(files, moves, changes)
     print(f"[{'DRY RUN' if args.dry_run else 'APPLIED'}] {SOURCE} -> {args.name}")
 
 

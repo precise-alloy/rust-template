@@ -42,8 +42,8 @@ description: "Initialize and rename a new Rust workspace derived from rust-templ
    - `crates/rust-template-cli` -> `crates/<project-name>-cli` (binary `rust-template` -> `<project-name>`)
    - Template references in manifests, starter sources, agent guidance,
      workflows, packaging scripts and root documentation.
-   - Generates `Cargo.lock` offline in a temporary workspace before applying
-     the rename. Run `python3 scripts/test-bootstrap.py` in the template to
+   - Generates `Cargo.lock` offline and runs rustfmt in a temporary workspace
+     before applying the rename. Run `python3 scripts/test-bootstrap.py` in the template to
      exercise both shells, rejected inputs and the renamed verification gate.
 
 1. **Verify the bootstrapped workspace:**
