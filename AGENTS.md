@@ -52,7 +52,7 @@ is sized under 20 KB so `view` reads the full file in a single call without
   Google Rust Style Guide, AI-customization, Markdown link, and CI workflow
   verification gates.
 - `scripts/` — Cross-platform verification (`check.{sh,ps1}`), package consumer
-  verification (`verify-package.{sh,ps1}`), stripped production packaging
+  verification (`verify-package.py` via Bash/PowerShell), stripped production packaging
   (`package.{sh,ps1}`), project initializer (`init-project.{sh,ps1}`), and
   deterministic agent lifecycle hooks (`hooks/{pre-tool-use,stop-gate}.{sh,ps1}`).
 

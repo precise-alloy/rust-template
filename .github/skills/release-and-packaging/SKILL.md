@@ -7,7 +7,7 @@ description: "Verify crates.io package archives, build stripped production binar
 
 ## Key Files
 
-- [scripts/verify-package.sh](../../../scripts/verify-package.sh) & [scripts/verify-package.ps1](../../../scripts/verify-package.ps1) — Verifies `cargo package --list` exclusions, extracts the `.crate` archive, and compares packaged vs repository consumer output.
+- [scripts/verify-package.sh](../../../scripts/verify-package.sh) & [scripts/verify-package.ps1](../../../scripts/verify-package.ps1) — Both call [verify-package.py](../../../scripts/verify-package.py) to inspect the actual archive and compare consumer output. Update the `CONSUMER` example there when replacing the starter API.
 - [scripts/package.sh](../../../scripts/package.sh) & [scripts/package.ps1](../../../scripts/package.ps1) — Builds `--profile production`, extracts detached debug symbols (`.debug`, `.dSYM`, or `.pdb`), strips the delivered binary, verifies loadable image parity, smoke-tests execution, and writes `manifest.json` + `THIRD_PARTY_NOTICES.txt`.
 - [deny.toml](../../../deny.toml) & [THIRD_PARTY_NOTICES.md](../../../THIRD_PARTY_NOTICES.md) — Permissive license policy and provenance records.
 - [.github/workflows/verify.yml](../../workflows/verify.yml) & [.github/workflows/publish.yml](../../workflows/publish.yml) — Immutable SHA-pinned CI and tag-verified release workflows.
@@ -23,7 +23,7 @@ description: "Verify crates.io package archives, build stripped production binar
    Confirms that:
    - Only expected source and license files are included in the `.crate` archive.
    - Externalized unit test files (`tests.rs`, `*_tests.rs`) are excluded.
-   - An isolated consumer crate builds and produces identical output against both the extracted `.crate` archive and the workspace path.
+   - An isolated consumer crate builds and produces identical, nonempty output against both the extracted `.crate` archive and the workspace path. An optional output argument (`-Output` on PowerShell) selects the parent for a temporary build, not a directory to clear.
 
 1. **Build and smoke-test stripped production artifacts:**
 

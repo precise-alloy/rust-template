@@ -31,10 +31,10 @@
   When `crates/<name>-cli` defines `[[bin]] name = "<name>"`, set `doc = false`
   on the `[[bin]]` target so `cargo doc --workspace --no-deps --locked` does not
   collide on `target/doc/<name>/index.html`.
-- **`cargo package --list` path separators on Windows:**
-  On Windows, `cargo package --list` outputs backslashes (`src\lib.rs`). Always
-  normalize paths to forward slashes (`/`) in `scripts/verify-package.{sh,ps1}`
-  before checking the package file inventory.
+- **Package verification uses Cargo's target directory:**
+  [verify-package.py](../../scripts/verify-package.py) reads `target_directory`
+  from `cargo metadata` and checks the actual tar entries. Keep the consumer
+  build isolated from the workspace and never clear a caller's output directory.
 - **Excluding externalized unit tests from published crates:**
   Every published library crate's `Cargo.toml` must include `!/src/tests.rs` and
   `!/src/**/*_tests.rs` in `package.include` so unit test fixtures never bloat

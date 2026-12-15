@@ -29,6 +29,10 @@ and automated structural hygiene gates out of the box.
 
 ## Quick Start
 
+Use Rust 1.90 or newer with rustfmt and Clippy. The verification scripts need
+Python 3.9+ (standard library only) and Bash or PowerShell 7. Install `rumdl`
+and `cargo-deny` for the same Markdown and dependency checks as CI.
+
 ### 1. Bootstrap a New Project
 
 Rename the workspace crates, binary, repository metadata, and documentation in
