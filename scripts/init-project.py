@@ -100,7 +100,10 @@ def apply(files, moves, changes):
         if shutil.which("rumdl"):
             docs = [path for path in changes if path.suffix == ".md"]
             if docs:
-                subprocess.run(["rumdl", "fmt", *docs], cwd=staging, check=True)
+                # The staging tree lacks link targets. The full gate checks the finished checkout.
+                subprocess.run(
+                    ["rumdl", "fmt", "--extend-disable", "MD057", *docs], cwd=staging, check=True
+                )
                 for path in docs:
                     changes[path] = (staging / path).read_bytes()
         if moves:

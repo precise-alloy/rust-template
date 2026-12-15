@@ -6,7 +6,12 @@ foreach ($name in $names) {
     $options = @()
     if ($name -eq 'py') { $options = @('-3') }
     foreach ($python in Get-Command $name -CommandType Application -All -ErrorAction SilentlyContinue) {
-        & $python.Source @options -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>$null
+        try {
+            & $python.Source @options -c 'import sys; sys.exit(sys.version_info < (3, 9))' *> $null
+        }
+        catch [System.Management.Automation.ApplicationFailedException] {
+            continue
+        }
         if ($LASTEXITCODE -eq 0) {
             & $python.Source @options @args
             exit $LASTEXITCODE
