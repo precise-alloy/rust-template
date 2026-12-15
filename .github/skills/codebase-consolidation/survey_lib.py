@@ -1,9 +1,8 @@
 """Shared, fixture-tested measurements for survey.sh in rust-template.
 
 Read-only helpers for periodic codebase health and consolidation sweeps.
-Mirrors crates/rust-template/tests/hygiene.rs so the survey and the test gate
-agree on what constitutes an extracted test file, a non-leaf root module, and a
-module-map entry in AGENTS.md.
+Mirrors the extracted-test naming rules in crates/rust-template/tests/hygiene.rs.
+The navigation section runs the Rust gates rather than parsing Markdown twice.
 """
 
 import re
@@ -50,13 +49,13 @@ def test_module_start(text):
 
 def split_lines(path, text):
     """Return `(total, production, test)` physical line counts for a source file."""
-    total = len(text.split("\n"))
+    total = len(text.splitlines())
     if is_extracted_test_file(path):
         return total, 0, total
     start = test_module_start(text)
     if start is None:
         return total, total, 0
-    prod = len(text[:start].split("\n"))
+    prod = len(text[:start].splitlines())
     return total, prod, total - prod
 
 
@@ -71,21 +70,6 @@ def production_text(path, text):
 def count_pub_crate(text):
     """Count `pub(crate)` declarations in `text`."""
     return len(PUB_CRATE_RE.findall(text))
-
-
-def expand_brace_pattern(pattern):
-    """Expand `{a,b}` brace patterns used in AGENTS.md Section 2 module maps."""
-    open_idx = pattern.find("{")
-    if open_idx != -1:
-        close_idx = pattern.find("}", open_idx)
-        if close_idx != -1:
-            prefix = pattern[:open_idx]
-            suffix = pattern[close_idx + 1:]
-            results = []
-            for part in pattern[open_idx + 1:close_idx].split(","):
-                results.extend(expand_brace_pattern(f"{prefix}{part}{suffix}"))
-            return results
-    return [pattern]
 
 
 def ranked_file_rows(rows, limit=None):

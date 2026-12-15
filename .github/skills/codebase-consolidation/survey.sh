@@ -7,15 +7,18 @@
 #   bash .github/skills/codebase-consolidation/survey.sh files    # one section
 #
 # Sections: gate functions files complexity duplication navigation churn suppressions debt
-set -uo pipefail
-cd "$(git rev-parse --show-toplevel)"
-
-SECTION="${1:-all}"
-want() { [[ "$SECTION" == "all" || "$SECTION" == "$1" ]]; }
-hdr() { printf '\n\033[1m== %s ==\033[0m\n' "$1"; }
-
+set -euo pipefail
 export SURVEY_DIR PYTHONDONTWRITEBYTECODE=1
 SURVEY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SURVEY_DIR/../../.."
+
+SECTION="${1:-all}"
+case "$SECTION" in
+  all|gate|functions|files|complexity|duplication|navigation|churn|suppressions|debt) ;;
+  *) echo "Unknown survey section: $SECTION" >&2; exit 2 ;;
+esac
+want() { [[ "$SECTION" == "all" || "$SECTION" == "$1" ]]; }
+hdr() { printf '\n\033[1m== %s ==\033[0m\n' "$1"; }
 
 rs_files() {
   find crates -type f -name '*.rs' | sed 's#^\./##' | sort
@@ -23,23 +26,10 @@ rs_files() {
 
 if want gate; then
   hdr "Gate"
-  gate_failed=0
-  cargo fmt --all --check >/dev/null 2>&1 \
-    && echo "fmt      OK" || { echo "fmt      DIRTY"; gate_failed=1; }
-  cargo clippy --workspace --all-targets --all-features --locked -- -D warnings >/dev/null 2>&1 \
-    && echo "clippy   OK" || { echo "clippy   FAILING"; gate_failed=1; }
-  if out=$(cargo test --workspace --locked 2>&1); then
-    passed=$(grep -oE '[0-9]+ passed' <<<"$out" | awk '{s+=$1} END {print s+0}')
-    echo "test     OK (${passed} passed)"
+  if out=$(bash scripts/check.sh --quick 2>&1); then
+    echo "    Quick verification: OK"
   else
-    echo "test     FAILING"
-    gate_failed=1
-  fi
-  if command -v rumdl >/dev/null 2>&1; then
-    rumdl check . .github .ai >/dev/null 2>&1 \
-      && echo "rumdl    OK" || { echo "rumdl    FAILING"; gate_failed=1; }
-  fi
-  if (( gate_failed )); then
+    printf '%s\n' "$out" >&2
     exit 1
   fi
 fi
@@ -208,12 +198,10 @@ fi
 
 if want navigation; then
   hdr "Navigation & AGENTS.md module-map coverage"
-  if cargo test --test hygiene agents_md_module_map_matches_workspace_sources --locked >/dev/null 2>&1 \
-    && cargo test --test workflow --locked >/dev/null 2>&1; then
-    echo "    AGENTS.md module map & workflow links: OK"
-  else
-    echo "    AGENTS.md module map or workflow links: DRIFT DETECTED (run: cargo test --test hygiene --test workflow)"
+  if [[ "$SECTION" != "all" ]]; then
+    cargo test --test hygiene --test workflow --locked --quiet
   fi
+  echo "    AGENTS.md module map & workflow links: OK"
 fi
 
 if want churn; then
@@ -226,9 +214,9 @@ from survey_lib import ranked_churn
 
 log = subprocess.run(['git', 'log', '--since=6 months ago', '--format=',
                       '--name-only', '--', 'crates', 'scripts'],
-                     capture_output=True, text=True).stdout.split()
+                     stdout=subprocess.PIPE, text=True, check=True).stdout.splitlines()
 commits = collections.Counter(f for f in log if f.endswith(('.rs', '.sh', '.ps1')))
-line_counts = {p: open(p, encoding='utf-8').read().count('\n') + 1
+line_counts = {p: len(open(p, encoding='utf-8').read().splitlines())
                for p in commits if os.path.exists(p)}
 rows = ranked_churn(commits, line_counts, 12)
 if rows:

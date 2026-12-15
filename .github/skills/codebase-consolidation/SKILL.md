@@ -22,6 +22,9 @@ description: "Run periodic codebase health and Google Rust Style Guide sweeps ac
    ```
 
    - Sections: `gate`, `functions`, `files`, `complexity`, `duplication`, `navigation`, `churn`, `suppressions`, `debt`.
+   - `gate` runs `bash scripts/check.sh --quick`. A full survey reuses those
+     test results for `navigation`; `survey.sh navigation` runs both Rust gates
+     directly. Failures exit nonzero.
 1. **Run the structural and workflow hygiene test suites:**
 
    ```bash

@@ -9,7 +9,6 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from survey_lib import (
     count_pub_crate,
-    expand_brace_pattern,
     is_extracted_test_file,
     production_text,
     ranked_churn,
@@ -73,7 +72,7 @@ def main():
 pub(crate) fn helper() {}
 pub fn b() {}
 """
-    assert split_lines("crates/rust-template/src/lib.rs", with_accessor) == (6, 6, 0)
+    assert split_lines("crates/rust-template/src/lib.rs", with_accessor) == (5, 5, 0)
     assert count_pub_crate(production_text("crates/rust-template/src/lib.rs", with_accessor)) == 1
 
     with_trailing_mod = """pub fn a() {}
@@ -84,12 +83,9 @@ mod tests {
     fn t() {}
 }
 """
-    assert split_lines("crates/rust-template/src/foo.rs", with_trailing_mod) == (8, 2, 6)
-
-    assert expand_brace_pattern("crates/rust-template-cli/src/{main,cli}.rs") == [
-        "crates/rust-template-cli/src/main.rs",
-        "crates/rust-template-cli/src/cli.rs",
-    ]
+    assert split_lines("crates/rust-template/src/foo.rs", with_trailing_mod) == (7, 1, 6)
+    assert split_lines("src/tests.rs", "") == (0, 0, 0)
+    assert split_lines("src/tests.rs", "a\nb") == (2, 0, 2)
 
     rows = [(100, 80, 20, "a.rs"), (200, 200, 0, "b.rs")]
     largest, inline, count = ranked_file_rows(rows)

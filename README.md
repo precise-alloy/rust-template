@@ -104,7 +104,20 @@ Adopt one independently verifiable change at a time:
 
 ## Verification and Consolidation Gate
 
-Run the full verification gate before every commit:
+Choose the smallest useful check while iterating. Both shell entrypoints run
+[the same checks](scripts/check.py). The agent Stop hook runs the quick set
+only when the working tree is dirty.
+
+```bash
+cargo test -p rust-template --lib --locked       # library behavior
+cargo test --test hygiene --test workflow --locked  # structure and docs
+bash ./scripts/check.sh --quick  # fmt, workspace tests, Clippy and rumdl
+# or: pwsh -NoProfile -File ./scripts/check.ps1 -Quick
+```
+
+Run the full gate before every commit. It also builds all targets, checks
+rustdoc, runs script fixtures, verifies a packaged consumer and runs `cargo-deny`
+when installed:
 
 ```bash
 bash ./scripts/check.sh

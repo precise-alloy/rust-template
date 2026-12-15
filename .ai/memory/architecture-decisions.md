@@ -57,6 +57,11 @@
 
 ## 4. Pure-Rust Hygiene & Verification Gate
 
+- **One command list:** [check.py](../../scripts/check.py) owns the full gate
+  and the quick subset used by both shells, the survey and dirty-tree Stop
+  hooks. Change the feature matrix there when the application outgrows
+  `--all-features` and keep the native CI jobs consistent. Stop prints a
+  bounded log tail on failure, not the whole test transcript.
 - **No Node.js dependency required:** Unlike repositories that need JS oracles,
   `rust-template` validates all structural, style, AI-customization, Markdown
   link, and CI workflow invariants directly in

@@ -51,7 +51,8 @@ is sized under 20 KB so `view` reads the full file in a single call without
 - `crates/rust-template/tests/{hygiene,workflow}.rs` — Pure-Rust structural,
   Google Rust Style Guide, AI-customization, Markdown link, and CI workflow
   verification gates. `tests/support/mod.rs` shares workspace file discovery.
-- `scripts/` — Cross-platform verification (`check.{sh,ps1}`), package consumer
+- `scripts/` — Cross-platform verification (`check.py` via Bash/PowerShell),
+  package consumer
   verification (`verify-package.py` via Bash/PowerShell), stripped production packaging
   (`package.{sh,ps1}`), one-time project initializer (`init-project.py` via
   Bash/PowerShell, exercised by `test-bootstrap.py`), and
@@ -112,7 +113,9 @@ is sized under 20 KB so `view` reads the full file in a single call without
 | [consolidate](.github/prompts/consolidate.prompt.md) (`/consolidate`)             | Slash prompt to execute the 7-lens codebase consolidation sweep.                             |
 | [guardrails.json](.github/hooks/guardrails.json)                                  | Deterministic `PreToolUse` and `Stop` lifecycle guardrails.                                  |
 
-Run `bash ./scripts/check.sh` (or `pwsh -NoProfile -File ./scripts/check.ps1`)
+While iterating, use `bash ./scripts/check.sh --quick` or
+`pwsh -NoProfile -File ./scripts/check.ps1 -Quick` (also used by Stop on dirty
+trees). Run `bash ./scripts/check.sh` (or `pwsh -NoProfile -File ./scripts/check.ps1`)
 before every commit to verify formatting, workspace builds, unit/doc/hygiene
-tests, `clippy -D warnings`, rustdoc warnings, `survey_test.sh`, package consumer
-parity, `cargo-deny`, and `rumdl`.
+tests, `clippy -D warnings`, rustdoc warnings, survey fixtures, package consumer
+parity, and installed `cargo-deny` and `rumdl` tools.
